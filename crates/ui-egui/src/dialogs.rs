@@ -319,6 +319,43 @@ impl Dialog {
         Dialog { save: Some(pending), ..Dialog::custom("saveLoss", "Save Workbook", json!({})) }
     }
 
+    /// Custom AutoFilter: the filter menu's Number / Text / Date Filters items open it with the
+    /// column, its header, its kind and the operators the item stands for.
+    fn custom_auto_filter(app: &SheetApp, params: &Json) -> Dialog {
+        use Field::*;
+        let p = |k: &str| params.get(k).cloned().unwrap_or(Json::Null);
+        let header = params.get("header").and_then(Json::as_str).unwrap_or("").to_string();
+        let date = params.get("kind").and_then(Json::as_str) == Some("date");
+        let ops = if date { DATE_FILTER_OPS.to_vec() } else { FILTER_OPS.to_vec() };
+        let mut ops2 = vec![("", "(no second condition)")];
+        ops2.extend_from_slice(&ops);
+        let date1904 = app.session.active().is_some_and(|d| d.wb.date_system == gridcraft_engine::core::DateSystem::D1904);
+        Dialog::form(
+            "customAutoFilter",
+            "Custom AutoFilter",
+            "data.filterBy",
+            vec![
+                Note(format!("Keep the rows where “{header}”:")),
+                Choice { key: "op", label: "Condition", options: ops },
+                Text { key: "value", label: if date { "Value (a date such as 2026-03-31):" } else { "Value:" } },
+                Choice { key: "join", label: "Combine with", options: vec![("and", "And"), ("or", "Or")] },
+                Choice { key: "op2", label: "Second condition", options: ops2 },
+                Text { key: "value2", label: "Value:" },
+                Note("In text, ? stands for any one character and * for any run of characters.".into()),
+            ],
+            json!({
+                "column": p("column"),
+                "kind": p("kind"),
+                "date1904": date1904,
+                "op": params.get("op").and_then(Json::as_str).unwrap_or("="),
+                "value": params.get("value").and_then(Json::as_str).unwrap_or(""),
+                "join": "and",
+                "op2": params.get("op2").and_then(Json::as_str).unwrap_or(""),
+                "value2": "",
+            }),
+        )
+    }
+
     pub fn open(app: &mut SheetApp, name: &str, params: Json) -> Option<Dialog> {
         let sel = app.session.active().map(|d| d.selection.current().a1()).unwrap_or_default();
         let active = app.session.active().map(|d| d.selection.active.a1()).unwrap_or_default();
@@ -765,40 +802,7 @@ impl Dialog {
                 }
                 d
             }
-            "customAutoFilter" => {
-                // The filter menu's Number / Text / Date Filters items open this with the column,
-                // its header, its kind and the operators the item stands for.
-                let header = params.get("header").and_then(Json::as_str).unwrap_or("").to_string();
-                let date = params.get("kind").and_then(Json::as_str) == Some("date");
-                let ops = if date { DATE_FILTER_OPS.to_vec() } else { FILTER_OPS.to_vec() };
-                let mut ops2 = vec![("", "(no second condition)")];
-                ops2.extend_from_slice(&ops);
-                let date1904 = app.session.active().is_some_and(|d| d.wb.date_system == gridcraft_engine::core::DateSystem::D1904);
-                Dialog::form(
-                    "customAutoFilter",
-                    "Custom AutoFilter",
-                    "data.filterBy",
-                    vec![
-                        Note(format!("Keep the rows where “{header}”:")),
-                        Choice { key: "op", label: "Condition", options: ops },
-                        Text { key: "value", label: if date { "Value (a date such as 2026-03-31):" } else { "Value:" } },
-                        Choice { key: "join", label: "Combine with", options: vec![("and", "And"), ("or", "Or")] },
-                        Choice { key: "op2", label: "Second condition", options: ops2 },
-                        Text { key: "value2", label: "Value:" },
-                        Note("In text, ? stands for any one character and * for any run of characters.".into()),
-                    ],
-                    json!({
-                        "column": p("column"),
-                        "kind": p("kind"),
-                        "date1904": date1904,
-                        "op": params.get("op").and_then(Json::as_str).unwrap_or("="),
-                        "value": params.get("value").and_then(Json::as_str).unwrap_or(""),
-                        "join": "and",
-                        "op2": params.get("op2").and_then(Json::as_str).unwrap_or(""),
-                        "value2": "",
-                    }),
-                )
-            }
+            "customAutoFilter" => Dialog::custom_auto_filter(app, &params),
             "top10AutoFilter" => Dialog::form(
                 "top10AutoFilter",
                 "Top 10 AutoFilter",
