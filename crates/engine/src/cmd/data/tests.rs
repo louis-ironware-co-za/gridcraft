@@ -862,24 +862,6 @@ fn filter_by_period_keeps_todays_rows() {
     assert!(s.execute("data.filterBy", json!({"column": "A", "period": "someday"})).is_err());
 }
 
-/// A table with no filter yet: `data.filterBy` filters the table, even with the active cell on a
-/// title above it. It used to set up a one-cell filter around that title, so ">1010" hid nothing
-/// and other columns were "outside the filter range".
-#[test]
-fn filter_by_uses_the_table_when_the_active_cell_is_outside_it() {
-    let mut s = Session::new();
-    s.new_workbook();
-    s.execute("range.setValues", json!({"range": "A1", "values": [["Monthly orders"]]})).unwrap();
-    s.execute("range.setValues", json!({"range": "A3", "values": [["OrderID", "Customer"], [1009, "a"], [1010, "b"], [1011, "c"], [1012, "d"]]}))
-        .unwrap();
-    s.execute("insert.table", json!({"range": "A3:B7"})).unwrap();
-    s.execute("selection.set", json!({"range": "A1"})).unwrap();
-    let r = s.execute("data.filterBy", json!({"column": "A", "custom": {"op": ">", "value": "1010"}})).unwrap();
-    assert_eq!(r["hiddenRows"], json!(2), "1009 and 1010 hide");
-    assert_eq!(s.doc().unwrap().wb.sheet(0).unwrap().autofilter.as_ref().map(|a| a.range.a1()), Some("A3:B7".to_string()));
-    s.execute("data.filterBy", json!({"column": "B", "values": ["c"]})).expect("B is in the table's filter");
-}
-
 /// The sheet's only table is not the filter when the active cell sits in a separate data region
 /// beside it: that region is filtered, and the table gets no filter of its own.
 #[test]

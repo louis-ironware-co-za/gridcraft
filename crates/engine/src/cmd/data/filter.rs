@@ -159,23 +159,10 @@ pub(super) fn filter_by(s: &mut Session, p: &Json) -> Result<Json> {
     let sheet = s.doc()?.wb.active_sheet();
     crate::cmd::refuse_unless_allowed(s, sheet, "Filtering", |p| p.autofilter)?;
     let Some(sh) = s.doc()?.wb.sheet(sheet) else { return Err(EngineError::NoDocument) };
-    // Without a filter yet, a table's filter is the table: the one at the active cell, else the
-    // sheet's only one. The active cell's region would be wrong when it sits outside the table
-    // (a report's title above it), and the column would then be "outside the filter range".
-    // The only table is that filter when the column asked for is one of its columns and the active
-    // cell isn't in a data region of its own beside the table (a header with rows below it).
-    let active = s.doc()?.selection.active;
-    let sole = if sh.tables.len() == 1 && sh.table_at(active).is_none() { sh.tables.first() } else { None }.filter(|t| {
-        let region = crate::selection::current_region(sh, active);
-        let in_table = col_param(p.get("column"), t.range.start.col).is_some_and(|c| c >= t.range.start.col && c <= t.range.end.col);
-        in_table && (region.height() < 2 || region.intersects(&t.range))
-    });
     let af = match &sh.autofilter {
         Some(a) => a.clone(),
         None => {
-            // Installed over the table's own range, so the filter is the table's, as from a cell in it.
-            let target = sole.and_then(table_filter_range).map_or_else(|| json!({}), |r| json!({"range": r.a1()}));
-            install_filter(s, &target)?;
+            install_filter(s, &json!({}))?;
             s.doc()?.wb.sheet(sheet).and_then(|sh| sh.autofilter.clone()).ok_or_else(|| EngineError::Other("no filter".into()))?
         }
     };
