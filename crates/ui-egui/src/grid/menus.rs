@@ -38,7 +38,11 @@ pub(super) fn filter_menu(app: &mut SheetApp, ui: &mut egui::Ui, geo: &Geo, was_
     let enter = !on_button && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Enter));
     let mut close = false;
     // What the column holds decides the sort labels and which Filters submenu shows.
-    let info = gridcraft_engine::cmd::data::filter_column(&wb, si, col);
+    // Read once per opening, like the value list: it walks every row of the column.
+    if app.grid.filter_column.is_none() {
+        app.grid.filter_column = gridcraft_engine::cmd::data::filter_column(&wb, si, col);
+    }
+    let info = app.grid.filter_column.clone();
     let kind = info.as_ref().map_or(FilterKind::Text, |i| i.kind);
     let header = info.as_ref().map(|i| i.header.clone()).unwrap_or_default();
     let filtered = info.as_ref().is_some_and(|i| i.filtered);
@@ -180,6 +184,7 @@ pub(super) fn filter_menu(app: &mut SheetApp, ui: &mut egui::Ui, geo: &Geo, was_
     });
     if close || popup_dismissed(&response.response, was_open) {
         app.grid.filter_checks = None;
+        app.grid.filter_column = None;
         app.grid.filter_search.clear();
         app.grid.filter_buttons.clear();
         app.grid.filter_menu = None;
