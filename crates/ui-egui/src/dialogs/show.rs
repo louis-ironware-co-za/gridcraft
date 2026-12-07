@@ -780,7 +780,7 @@ pub(super) fn form_fields(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog) {
                         // Long lists (validation types, filter conditions) are drop-downs; short ones radios.
                         if d.name == "dataValidation" || (d.name == "customAutoFilter" && key != "join") {
                             let selected = options.iter().find(|(val, _)| *val == cur).map(|(_, text)| lang.tr(text)).unwrap_or("");
-                            egui::ComboBox::from_id_salt(("dataValidation", key))
+                            egui::ComboBox::from_id_salt((d.name.as_str(), key))
                                 .selected_text(selected)
                                 .width(300.0)
                                 .show_ui(ui, |ui| {
